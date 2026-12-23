@@ -222,6 +222,49 @@ export default function Home() {
   return <HomeSkeleton />
 }
 
+  const now = new Date()
+  const tomorrow = new Date(now)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+
+  function isSameDay(a: Date, b: Date) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+  }
+
+  type Section = { key: string; title: string; matches: any[] }
+  const sections: Section[] = []
+  const live: any[] = []
+  const today: any[] = []
+  const tomorrowMatches: any[] = []
+  const laterByDay = new Map<string, { label: string; matches: any[] }>()
+
+  for (const match of displayedMatches) {
+    const date = new Date(match.start_time)
+
+    if (date.getTime() <= now.getTime()) {
+      live.push(match)
+    } else if (isSameDay(date, now)) {
+      today.push(match)
+    } else if (isSameDay(date, tomorrow)) {
+      tomorrowMatches.push(match)
+    } else {
+      const key = date.toDateString()
+      if (!laterByDay.has(key)) {
+        const label = date
+          .toLocaleDateString("fr-FR", { weekday: "long", day: "2-digit", month: "short" })
+          .toUpperCase()
+        laterByDay.set(key, { label, matches: [] })
+      }
+      laterByDay.get(key)!.matches.push(match)
+    }
+  }
+
+  if (live.length > 0) sections.push({ key: "live", title: "EN COURS", matches: live })
+  if (today.length > 0) sections.push({ key: "today", title: "CE SOIR", matches: today })
+  if (tomorrowMatches.length > 0) sections.push({ key: "tomorrow", title: "DEMAIN", matches: tomorrowMatches })
+  for (const [key, group] of laterByDay) {
+    sections.push({ key, title: group.label, matches: group.matches })
+  }
+
   return (
     <div className="min-h-screen bg-black pb-24 text-white">
       <div className="border-b border-zinc-800 px-4 py-4">
@@ -372,142 +415,145 @@ export default function Home() {
   </div>
 )}
 
-          {displayedMatches.map((match) => {
-            const alreadyPredicted = predictions.some(
-              (p) => p.match_id === match.id
-            )
-const date = new Date(match.start_time)
+          {sections.map((section) => (
+            <div key={section.key}>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                {section.title}
+              </p>
 
-const formattedDate =
-  date.toLocaleDateString("fr-FR", {
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-  })
+              <div className="space-y-4">
+                {section.matches.map((match) => {
+                  const alreadyPredicted = predictions.some((p) => p.match_id === match.id)
+                  const date = new Date(match.start_time)
+                  const isLive = section.key === "live"
 
-const formattedTime =
-  date.toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  })
+                  const formattedDate = date.toLocaleDateString("fr-FR", {
+                    weekday: "short",
+                    day: "2-digit",
+                    month: "2-digit",
+                  })
 
-const isLive = date.getTime() <= Date.now()
-const startsSoon = !isLive && date.getTime() - Date.now() < 2 * 60 * 60 * 1000
+                  const formattedTime = date.toLocaleTimeString("fr-FR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
 
-            return (
-              <motion.div
-                key={match.id}
-                variants={cardVariants}
-                onClick={() => router.push(`/match/${match.id}`)}
-                className="relative cursor-pointer overflow-hidden rounded-2xl border border-white/10 bg-[#08080d] p-4 shadow-[0_0_25px_rgba(124,58,237,0.08)] transition-all duration-200 hover:border-purple-500/50 hover:shadow-[0_0_30px_rgba(124,58,237,0.18)]"
-              >
-                <div className="absolute left-0 top-0 h-1 w-full bg-gradient-to-r from-purple-600 to-red-600" />
+                  const startsSoon = !isLive && date.getTime() - Date.now() < 2 * 60 * 60 * 1000
 
-                <div className="mb-4 flex items-start justify-between">
-  <div>
-    <span className="text-xs font-bold uppercase tracking-widest text-zinc-500">
-      <span style={{ color: getGameColor(match.game) }}>{match.game ?? "Rocket League"}</span>
-      {" · "}{match.Tournament || "RLCS"}
-    </span>
+                  return (
+                    <motion.div
+                      key={match.id}
+                      variants={cardVariants}
+                      onClick={() => router.push(`/match/${match.id}`)}
+                      className={`relative cursor-pointer overflow-hidden rounded-2xl border p-4 transition-all duration-200 ${
+                        isLive
+                          ? "border-white/10 bg-zinc-900/40"
+                          : "border-white/10 bg-[#08080d] shadow-[0_0_25px_rgba(124,58,237,0.08)] hover:border-purple-500/50 hover:shadow-[0_0_30px_rgba(124,58,237,0.18)]"
+                      }`}
+                    >
+                      {!isLive && (
+                        <div className="absolute left-0 top-0 h-1 w-full bg-gradient-to-r from-purple-600 to-red-600" />
+                      )}
 
-    {match.odds_mode === "community" && (
-      <div className="mt-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-300">
-        <span className="relative flex h-1.5 w-1.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-purple-400 opacity-75" />
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-purple-400" />
-        </span>
-        Cote communautaire
-      </div>
-    )}
-  </div>
+                      <div className="mb-4 flex items-start justify-between">
+                        <div>
+                          <span className="text-xs font-bold uppercase tracking-widest text-zinc-500">
+                            <span style={{ color: getGameColor(match.game) }}>{match.game ?? "Rocket League"}</span>
+                            {" · "}{match.Tournament || "RLCS"}
+                          </span>
 
-  <div className="text-right">
-    <p className="text-xs font-semibold uppercase text-zinc-400">
-      {formattedDate}
-    </p>
+                          {match.odds_mode === "community" && !isLive && (
+                            <div className="mt-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-300">
+                              <span className="relative flex h-1.5 w-1.5">
+                                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-purple-400 opacity-75" />
+                                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-purple-400" />
+                              </span>
+                              Cote communautaire
+                            </div>
+                          )}
+                        </div>
 
-    <p className="text-sm font-bold text-white">
-      {formattedTime}
-    </p>
-  </div>
-</div>
+                        <div className="text-right">
+                          <p className="text-xs font-semibold uppercase text-zinc-400">{formattedDate}</p>
+                          <p className={`text-sm font-bold ${isLive ? "text-zinc-500" : "text-white"}`}>
+                            {formattedTime}
+                          </p>
+                        </div>
+                      </div>
 
-<p className="-mt-3 mb-4 text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>
-  ⏱ L'horaire réel peut varier · pronos ouverts jusqu'à l'heure indiquée
-</p>
+                      {!isLive && (
+                        <p className="-mt-3 mb-4 text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>
+                          ⏱ L'horaire réel peut varier · pronos ouverts jusqu'à l'heure indiquée
+                        </p>
+                      )}
 
-                <div className="mb-5 flex items-center justify-between">
-                  <TeamBlock
-                    name={match.team_a}
-                    odds={match.odds_team_a}
-                    color="purple"
-                  />
+                      <div className="mb-5 flex items-center justify-between">
+                        <TeamBlock name={match.team_a} odds={match.odds_team_a} color="purple" muted={isLive} />
 
-                  <div className="text-center">
-                    <p className="text-2xl font-extrabold text-zinc-600">
-                      VS
-                    </p>
+                        <div className="text-center">
+                          <p className="text-2xl font-extrabold text-zinc-600">VS</p>
 
-                    {alreadyPredicted ? (
-                      <span className="rounded-full border border-purple-500/40 bg-purple-600/20 px-2 py-1 text-[10px] font-bold text-purple-300">
-                        PRONOSTIQUÉ
-                      </span>
-                    ) : startsSoon ? (
-                      <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                        <span className="relative flex h-2 w-2">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-                          <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" />
-                        </span>
-                        Bientôt
-                      </span>
-                    ) : null}
-                  </div>
+                          {alreadyPredicted ? (
+                            <span className="rounded-full border border-purple-500/40 bg-purple-600/20 px-2 py-1 text-[10px] font-bold text-purple-300">
+                              PRONOSTIQUÉ
+                            </span>
+                          ) : startsSoon ? (
+                            <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                              <span className="relative flex h-2 w-2">
+                                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+                                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" />
+                              </span>
+                              Bientôt
+                            </span>
+                          ) : null}
+                        </div>
 
-                  <TeamBlock
-                    name={match.team_b}
-                    odds={match.odds_team_b}
-                    color="red"
-                  />
-                </div>
+                        <TeamBlock name={match.team_b} odds={match.odds_team_b} color="red" muted={isLive} />
+                      </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <motion.button
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      router.push(`/match/${match.id}?team=a`)
-                    }}
-                    whileTap={{ scale: 0.92 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 17 }}
-                    className="rounded-xl border border-zinc-500/40 bg-black/40 p-3 text-center transition-colors duration-200 hover:border-purple-500 hover:bg-purple-900/20"
-                  >
-                    <p className="odds-gradient-text text-xl font-extrabold">
-  {Number(match.odds_team_a).toFixed(2)}
-</p>
-                    <p className="text-xs text-zinc-500">
-                      {match.team_a}
-                    </p>
-                  </motion.button>
+                      {isLive ? (
+                        <p className="text-center text-[11px] font-semibold text-zinc-500">
+                          Pronos fermés depuis le début du match
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-3">
+                          <motion.button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              router.push(`/match/${match.id}?team=a`)
+                            }}
+                            whileTap={{ scale: 0.92 }}
+                            transition={{ type: "spring", stiffness: 400, damping: 17 }}
+                            className="rounded-xl border border-zinc-500/40 bg-black/40 p-3 text-center transition-colors duration-200 hover:border-purple-500 hover:bg-purple-900/20"
+                          >
+                            <p className="odds-gradient-text text-xl font-extrabold">
+                              {Number(match.odds_team_a).toFixed(2)}
+                            </p>
+                            <p className="text-xs text-zinc-500">{match.team_a}</p>
+                          </motion.button>
 
-                  <motion.button
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      router.push(`/match/${match.id}?team=b`)
-                    }}
-                    whileTap={{ scale: 0.92 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 17 }}
-                    className="rounded-xl border border-zinc-500/40 bg-black/40 p-3 text-center transition-colors duration-200 hover:border-red-500 hover:bg-red-900/20"
-                  >
-                    <p className="odds-gradient-text text-xl font-extrabold">
-  {Number(match.odds_team_b).toFixed(2)}
-</p>
-                    <p className="text-xs text-zinc-500">
-                      {match.team_b}
-                    </p>
-                  </motion.button>
-                </div>
-              </motion.div>
-            )
-          })}
+                          <motion.button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              router.push(`/match/${match.id}?team=b`)
+                            }}
+                            whileTap={{ scale: 0.92 }}
+                            transition={{ type: "spring", stiffness: 400, damping: 17 }}
+                            className="rounded-xl border border-zinc-500/40 bg-black/40 p-3 text-center transition-colors duration-200 hover:border-red-500 hover:bg-red-900/20"
+                          >
+                            <p className="odds-gradient-text text-xl font-extrabold">
+                              {Number(match.odds_team_b).toFixed(2)}
+                            </p>
+                            <p className="text-xs text-zinc-500">{match.team_b}</p>
+                          </motion.button>
+                        </div>
+                      )}
+                    </motion.div>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </motion.div>
       </main>
 
@@ -521,10 +567,12 @@ function TeamBlock({
   name,
   odds,
   color,
+  muted,
 }: {
   name: string
   odds: number
   color: "purple" | "red"
+  muted?: boolean
 }) {
   const initials = name.slice(0, 3).toUpperCase()
 
@@ -532,7 +580,9 @@ function TeamBlock({
     <div className="flex flex-1 flex-col items-center gap-2">
       <div
         className={`flex h-14 w-14 items-center justify-center rounded-xl border text-lg font-extrabold ${
-          color === "purple"
+          muted
+            ? "border-zinc-600/40 bg-zinc-800/30 text-zinc-500"
+            : color === "purple"
             ? "border-purple-500/40 bg-purple-900/20 text-purple-300"
             : "border-red-500/40 bg-red-900/20 text-red-300"
         }`}
@@ -540,7 +590,7 @@ function TeamBlock({
         {initials}
       </div>
 
-      <p className="text-center text-sm font-bold">
+      <p className={`text-center text-sm font-bold ${muted ? "text-zinc-500" : ""}`}>
         {name}
       </p>
     </div>

@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase"
 import { useProfile } from "@/components/profile-provider"
 import { useToast } from "@/components/toast-provider"
 import { getGameColor } from "@/lib/games"
-import { getMaxStake } from "@/lib/economy"
+import { getMaxStake, getMaxStakePercent } from "@/lib/economy"
 import { getRatingMultiplier } from "@/lib/rank"
 import { computeCommunityOdds } from "@/lib/odds"
 import { boostDefs, type BoostKey } from "@/lib/boost-styles"
@@ -177,6 +177,7 @@ export default function MatchDetailPage() {
 
   const selectedOdds = selectedTeam === match.team_a ? oddsA : selectedTeam === match.team_b ? oddsB : 0
   const maxStake = profile ? getMaxStake(profile.points, profile.season_level) : 0
+  const maxStakePercent = profile ? getMaxStakePercent(profile.season_level) : 0
 
   const totalVotes = voteCounts.a + voteCounts.b
   const votePercentA = totalVotes > 0 ? Math.round((voteCounts.a / totalVotes) * 100) : 50
@@ -349,8 +350,8 @@ export default function MatchDetailPage() {
                 </button>
               </div>
 
-              <p className="mt-2 text-sm font-bold text-white">
-                Mise maximale : {maxStake} points
+              <p className="mt-2 text-xs font-semibold text-zinc-400">
+                Plafond par prono : {Math.round(maxStakePercent * 100)}% de ton solde, soit {maxStake} pts sur {profile?.points ?? 0}.
               </p>
 
               {activeBoosts.length > 0 && (
@@ -433,13 +434,13 @@ export default function MatchDetailPage() {
               </div>
 
               <motion.button
-                disabled={submitting}
+                disabled={submitting || !stake}
                 onClick={confirmPrediction}
                 whileTap={{ scale: 0.96 }}
                 transition={{ type: "spring", stiffness: 400, damping: 17 }}
                 className="mt-5 w-full rounded-xl bg-gradient-to-r from-purple-600 to-red-600 p-4 font-extrabold disabled:opacity-60"
               >
-                {submitting ? "..." : "CONFIRMER LE PRONOSTIC →"}
+                {submitting ? "..." : `CONFIRMER · ${stake} PTS`}
               </motion.button>
             </motion.div>
           )}
