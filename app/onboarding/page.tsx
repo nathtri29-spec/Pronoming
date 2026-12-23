@@ -6,6 +6,7 @@ import Image from "next/image"
 import { supabase } from "@/lib/supabase"
 import { Rocket, Target, Zap, Gem, Trophy } from "lucide-react"
 import { motion, useReducedMotion } from "framer-motion"
+import { validateUsernameFormat, translateUsernameServerError } from "@/lib/username"
 
 const slides = [
   {
@@ -102,9 +103,10 @@ export default function OnboardingPage() {
 
   async function saveUsername() {
     const trimmed = username.trim()
+    const formatError = validateUsernameFormat(trimmed)
 
-    if (trimmed.length < 2 || trimmed.length > 20) {
-      setUsernameError("Le pseudo doit faire entre 2 et 20 caractères")
+    if (formatError) {
+      setUsernameError(formatError)
       return
     }
 
@@ -128,7 +130,7 @@ export default function OnboardingPage() {
     setSavingUsername(false)
 
     if (error) {
-      setUsernameError(error.code === "23505" ? "Ce pseudo est déjà pris" : error.message)
+      setUsernameError(translateUsernameServerError(error))
       return
     }
 

@@ -10,6 +10,7 @@ import { XpBar } from "@/components/xp-bar"
 import { AnimatedNumber } from "@/components/animated-number"
 import { getMaxStakePercent } from "@/lib/economy"
 import { useToast } from "@/components/toast-provider"
+import { validateUsernameFormat, translateUsernameServerError } from "@/lib/username"
 import {
   Trophy,
   Gamepad2,
@@ -21,8 +22,10 @@ import {
   Award,
   LogOut,
   Users,
+  Trash2,
   Infinity as InfinityIcon,
 } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { UserAvatar } from "@/components/user-avatar"
 import { ProfileSkeleton } from "@/components/profile-skeleton"
@@ -177,9 +180,10 @@ export default function ProfilePage() {
 
   async function updateUsername() {
   const trimmed = newUsername.trim()
+  const formatError = validateUsernameFormat(trimmed)
 
-  if (trimmed.length < 2 || trimmed.length > 20) {
-    toast.error("Le pseudo doit faire entre 2 et 20 caractères")
+  if (formatError) {
+    toast.error(formatError)
     return
   }
 
@@ -191,7 +195,7 @@ export default function ProfilePage() {
     .eq("id", user.id)
 
   if (error) {
-    toast.error(error.code === "23505" ? "Ce pseudo est déjà pris" : error.message)
+    toast.error(translateUsernameServerError(error))
     return
   }
 
@@ -201,6 +205,24 @@ export default function ProfilePage() {
 }
 
 async function logout() {
+  await supabase.auth.signOut()
+  window.location.replace("/login")
+}
+
+async function deleteAccount() {
+  const confirmed = window.confirm(
+    "Supprimer définitivement ton compte ? Tous tes pronostics, points et ta progression seront effacés. Cette action est irréversible."
+  )
+
+  if (!confirmed) return
+
+  const { error } = await supabase.rpc("delete_my_account")
+
+  if (error) {
+    toast.error(error.message)
+    return
+  }
+
   await supabase.auth.signOut()
   window.location.replace("/login")
 }
@@ -305,10 +327,21 @@ async function logout() {
 
         <button
           onClick={logout}
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold text-red-400"
+          className="flex w-full items-center gap-2 border-b border-zinc-800 px-3 py-2 text-left text-sm font-bold text-red-400"
         >
           <LogOut className="h-4 w-4" strokeWidth={2} />
           Déconnexion
+        </button>
+
+        <button
+          onClick={() => {
+            setMenuOpen(false)
+            deleteAccount()
+          }}
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold text-red-500"
+        >
+          <Trash2 className="h-4 w-4" strokeWidth={2} />
+          Supprimer mon compte
         </button>
       </div>
     </>
@@ -504,6 +537,18 @@ async function logout() {
           </div>
         </div>
       )}
+
+      <div className="mt-10 flex flex-wrap justify-center gap-x-4 gap-y-1 pb-4 text-[11px] text-zinc-600">
+        <Link href="/mentions-legales" className="hover:text-zinc-400">
+          Mentions légales
+        </Link>
+        <Link href="/confidentialite" className="hover:text-zinc-400">
+          Confidentialité
+        </Link>
+        <Link href="/conditions-utilisation" className="hover:text-zinc-400">
+          CGU
+        </Link>
+      </div>
 
     </div>
   )

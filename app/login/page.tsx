@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { supabase } from "@/lib/supabase"
 import { motion } from "framer-motion"
+import { TurnstileWidget } from "@/components/turnstile-widget"
 
 const errorTranslations: Record<string, string> = {
   "Invalid login credentials": "Email ou mot de passe incorrect",
@@ -25,7 +27,10 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [showForgotPassword, setShowForgotPassword] = useState(false)
   const [resetSent, setResetSent] = useState(false)
+  const [signupPendingConfirmation, setSignupPendingConfirmation] = useState(false)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [referredBy, setReferredBy] = useState<string | null>(null)
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -45,9 +50,12 @@ export default function LoginPage() {
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
+      captchaToken: captchaToken ?? undefined,
     })
 
     setLoading(null)
+    window.turnstile?.reset()
+    setCaptchaToken(null)
 
     if (error) {
       setError(translateError(error.message))
@@ -59,15 +67,26 @@ export default function LoginPage() {
 
   const handleSignup = async () => {
     setError(null)
+
+    if (!acceptedTerms) {
+      setError("Tu dois confirmer avoir 15 ans ou plus et accepter les conditions d'utilisation")
+      return
+    }
+
     setLoading("signup")
 
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: referredBy ? { data: { referred_by: referredBy } } : undefined,
+      options: {
+        data: referredBy ? { referred_by: referredBy } : undefined,
+        captchaToken: captchaToken ?? undefined,
+      },
     })
 
     setLoading(null)
+    window.turnstile?.reset()
+    setCaptchaToken(null)
 
     if (error) {
       setError(translateError(error.message))
@@ -79,6 +98,11 @@ export default function LoginPage() {
     // de l'insérer nous-mêmes ici, et surtout, plus moyen d'en trafiquer
     // les valeurs de départ depuis le navigateur.
 
+    if (!data.session) {
+      setSignupPendingConfirmation(true)
+      return
+    }
+
     router.push("/onboarding")
   }
 
@@ -89,7 +113,11 @@ export default function LoginPage() {
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
+      options: { captchaToken: captchaToken ?? undefined },
     })
+
+    window.turnstile?.reset()
+    setCaptchaToken(null)
 
     if (error) {
       setLoading(null)
@@ -178,7 +206,23 @@ export default function LoginPage() {
         </div>
 
         <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 shadow-[0_0_30px_rgba(124,58,237,0.15)]">
-          {showForgotPassword ? (
+          {signupPendingConfirmation ? (
+            <div className="text-center">
+              <p className="text-white">
+                Compte créé ! Vérifie ta boîte mail (et tes spams) pour confirmer ton adresse avant de te connecter.
+              </p>
+
+              <button
+                onClick={() => {
+                  setSignupPendingConfirmation(false)
+                  setError(null)
+                }}
+                className="mt-5 text-sm font-bold text-purple-300"
+              >
+                Retour à la connexion
+              </button>
+            </div>
+          ) : showForgotPassword ? (
             resetSent ? (
               <div className="text-center">
                 <p className="text-white">
@@ -215,6 +259,8 @@ export default function LoginPage() {
                     {error}
                   </motion.p>
                 )}
+
+                <TurnstileWidget onToken={setCaptchaToken} />
 
                 <motion.button
                   whileTap={{ scale: 0.97 }}
@@ -283,10 +329,27 @@ export default function LoginPage() {
                 </motion.p>
               )}
 
+              <label className="mb-4 flex items-start gap-2 text-xs text-zinc-400">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-purple-500"
+                />
+                <span>
+                  J'ai 15 ans ou plus et j'accepte les{" "}
+                  <Link href="/conditions-utilisation" className="font-bold text-purple-300 underline">
+                    conditions d'utilisation
+                  </Link>
+                </span>
+              </label>
+
+              <TurnstileWidget onToken={setCaptchaToken} />
+
               <motion.button
                 whileTap={{ scale: 0.97 }}
                 transition={{ type: "spring", stiffness: 400, damping: 17 }}
-                disabled={loading !== null}
+                disabled={loading !== null || !acceptedTerms}
                 onClick={handleSignup}
                 className="mb-3 w-full rounded-xl p-4 font-bold text-white transition hover:opacity-90 disabled:opacity-60"
                 style={{
@@ -313,6 +376,18 @@ export default function LoginPage() {
 
         <div className="mt-6 text-center text-xs text-zinc-600">
           Aucun argent réel • Jeu de prédictions esport
+        </div>
+
+        <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-center text-[11px] text-zinc-700">
+          <Link href="/mentions-legales" className="hover:text-zinc-500">
+            Mentions légales
+          </Link>
+          <Link href="/confidentialite" className="hover:text-zinc-500">
+            Confidentialité
+          </Link>
+          <Link href="/conditions-utilisation" className="hover:text-zinc-500">
+            CGU
+          </Link>
         </div>
       </motion.div>
     </div>

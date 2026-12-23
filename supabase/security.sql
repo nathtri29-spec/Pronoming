@@ -76,7 +76,7 @@ create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_referred_by uuid;
@@ -120,6 +120,8 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
 
 alter table public.predictions
   add column if not exists max_stake_at_placement integer;
@@ -250,7 +252,7 @@ create or replace function public.place_prediction(
 returns public.predictions
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -444,6 +446,7 @@ end;
 $$;
 
 grant execute on function public.place_prediction(bigint, text, integer, boolean, boolean, boolean, boolean) to authenticated;
+revoke execute on function public.place_prediction(bigint, text, integer, boolean, boolean, boolean, boolean) from public, anon;
 
 drop function if exists public.resolve_match(uuid, text);
 
@@ -492,6 +495,7 @@ create or replace function public.rank_tier(p_rating integer)
 returns text
 language sql
 immutable
+set search_path = ''
 as $$
   select case
     when p_rating >= 3500 then 'Legend'
@@ -505,6 +509,8 @@ as $$
   end;
 $$;
 
+revoke execute on function public.rank_tier(integer) from public, anon;
+
 create or replace function public.resolve_match(
   p_match_id bigint,
   p_winner text
@@ -512,7 +518,7 @@ create or replace function public.resolve_match(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_caller uuid := auth.uid();
@@ -729,6 +735,7 @@ end;
 $$;
 
 grant execute on function public.resolve_match(bigint, text) to authenticated;
+revoke execute on function public.resolve_match(bigint, text) from public, anon;
 
 create or replace function public.cancel_match(
   p_match_id bigint
@@ -736,7 +743,7 @@ create or replace function public.cancel_match(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_caller uuid := auth.uid();
@@ -809,6 +816,7 @@ end;
 $$;
 
 grant execute on function public.cancel_match(bigint) to authenticated;
+revoke execute on function public.cancel_match(bigint) from public, anon;
 
 create table if not exists public.title_catalog (
   name text primary key,
@@ -839,7 +847,7 @@ create or replace function public.buy_title(
 returns public.profiles
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -891,6 +899,7 @@ end;
 $$;
 
 grant execute on function public.buy_title(text) to authenticated;
+revoke execute on function public.buy_title(text) from public, anon;
 
 create table if not exists public.boost_catalog (
   key text primary key,
@@ -939,7 +948,7 @@ create or replace function public.buy_boost(
 returns public.profiles
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -989,6 +998,7 @@ end;
 $$;
 
 grant execute on function public.buy_boost(text) to authenticated;
+revoke execute on function public.buy_boost(text) from public, anon;
 
 create or replace function public.claim_achievement(
   p_key text
@@ -996,7 +1006,7 @@ create or replace function public.claim_achievement(
 returns public.profiles
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1063,6 +1073,7 @@ end;
 $$;
 
 grant execute on function public.claim_achievement(text) to authenticated;
+revoke execute on function public.claim_achievement(text) from public, anon;
 
 create table if not exists public.seasons (
   id bigserial primary key,
@@ -1106,7 +1117,7 @@ create or replace function public.close_season()
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_caller uuid := auth.uid();
@@ -1185,6 +1196,7 @@ end;
 $$;
 
 grant execute on function public.close_season() to authenticated;
+revoke execute on function public.close_season() from public, anon;
 
 create table if not exists public.friendships (
   id bigint generated always as identity primary key,
@@ -1214,7 +1226,7 @@ create or replace function public.send_friend_request(
 returns public.friendships
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1252,6 +1264,7 @@ end;
 $$;
 
 grant execute on function public.send_friend_request(uuid) to authenticated;
+revoke execute on function public.send_friend_request(uuid) from public, anon;
 
 create or replace function public.respond_friend_request(
   p_requester_id uuid,
@@ -1260,7 +1273,7 @@ create or replace function public.respond_friend_request(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1288,6 +1301,7 @@ end;
 $$;
 
 grant execute on function public.respond_friend_request(uuid, boolean) to authenticated;
+revoke execute on function public.respond_friend_request(uuid, boolean) from public, anon;
 
 create or replace function public.remove_friend(
   p_other_id uuid
@@ -1295,7 +1309,7 @@ create or replace function public.remove_friend(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1311,6 +1325,7 @@ end;
 $$;
 
 grant execute on function public.remove_friend(uuid) to authenticated;
+revoke execute on function public.remove_friend(uuid) from public, anon;
 create table if not exists public.clubs (
   id bigint generated always as identity primary key,
   name text not null unique,
@@ -1372,7 +1387,7 @@ create or replace function public.create_club(
 returns public.clubs
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1424,6 +1439,7 @@ end;
 $$;
 
 grant execute on function public.create_club(text, text) to authenticated;
+revoke execute on function public.create_club(text, text) from public, anon;
 
 create or replace function public.join_club(
   p_club_id bigint
@@ -1431,7 +1447,7 @@ create or replace function public.join_club(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1482,6 +1498,7 @@ end;
 $$;
 
 grant execute on function public.join_club(bigint) to authenticated;
+revoke execute on function public.join_club(bigint) from public, anon;
 
 create or replace function public.cancel_club_request(
   p_club_id bigint
@@ -1489,7 +1506,7 @@ create or replace function public.cancel_club_request(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1504,6 +1521,7 @@ end;
 $$;
 
 grant execute on function public.cancel_club_request(bigint) to authenticated;
+revoke execute on function public.cancel_club_request(bigint) from public, anon;
 
 create or replace function public.respond_club_request(
   p_user_id uuid,
@@ -1512,7 +1530,7 @@ create or replace function public.respond_club_request(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1548,6 +1566,7 @@ end;
 $$;
 
 grant execute on function public.respond_club_request(uuid, boolean) to authenticated;
+revoke execute on function public.respond_club_request(uuid, boolean) from public, anon;
 
 create or replace function public.update_club_join_policy(
   p_join_policy text
@@ -1555,7 +1574,7 @@ create or replace function public.update_club_join_policy(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1579,6 +1598,7 @@ end;
 $$;
 
 grant execute on function public.update_club_join_policy(text) to authenticated;
+revoke execute on function public.update_club_join_policy(text) from public, anon;
 
 create or replace function public.kick_member(
   p_user_id uuid
@@ -1586,7 +1606,7 @@ create or replace function public.kick_member(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1610,12 +1630,13 @@ end;
 $$;
 
 grant execute on function public.kick_member(uuid) to authenticated;
+revoke execute on function public.kick_member(uuid) from public, anon;
 
 create or replace function public.leave_club()
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1652,12 +1673,13 @@ end;
 $$;
 
 grant execute on function public.leave_club() to authenticated;
+revoke execute on function public.leave_club() from public, anon;
 
 create or replace function public.disband_club()
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1675,6 +1697,7 @@ end;
 $$;
 
 grant execute on function public.disband_club() to authenticated;
+revoke execute on function public.disband_club() from public, anon;
 create table if not exists public.club_messages (
   id bigint generated always as identity primary key,
   club_id bigint not null references public.clubs(id) on delete cascade,
@@ -1728,7 +1751,7 @@ create or replace function public.send_club_message(
 returns public.club_messages
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1767,6 +1790,7 @@ end;
 $$;
 
 grant execute on function public.send_club_message(text, bigint) to authenticated;
+revoke execute on function public.send_club_message(text, bigint) from public, anon;
 alter table public.clubs
   add column if not exists description text;
 
@@ -1776,7 +1800,7 @@ create or replace function public.update_club_description(
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1801,6 +1825,7 @@ end;
 $$;
 
 grant execute on function public.update_club_description(text) to authenticated;
+revoke execute on function public.update_club_description(text) from public, anon;
 
 alter table public.matches
   add column if not exists game text not null default 'Rocket League';
@@ -1812,7 +1837,7 @@ create or replace function public.mark_wins_seen()
 returns void
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1826,6 +1851,7 @@ end;
 $$;
 
 grant execute on function public.mark_wins_seen() to authenticated;
+revoke execute on function public.mark_wins_seen() from public, anon;
 
 revoke update (selected_title) on public.profiles from authenticated;
 
@@ -1835,7 +1861,7 @@ create or replace function public.equip_title(
 returns public.profiles
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -1867,15 +1893,191 @@ end;
 $$;
 
 grant execute on function public.equip_title(text) to authenticated;
+revoke execute on function public.equip_title(text) from public, anon;
+
+do $$
+declare
+  v_bad_usernames text;
+begin
+  select string_agg(username, ', ') into v_bad_usernames
+  from public.profiles
+  where username is not null and char_length(username) < 3;
+
+  if v_bad_usernames is not null then
+    raise exception 'Pseudos de moins de 3 caracteres trouves, rien n''a ete modifie : %', v_bad_usernames;
+  end if;
+end $$;
 
 alter table public.profiles
   drop constraint if exists profiles_username_length;
 
 alter table public.profiles
   add constraint profiles_username_length
-  check (username is null or char_length(username) between 2 and 20);
+  check (username is null or char_length(username) between 3 and 20);
 
 drop index if exists profiles_username_unique_idx;
 
 create unique index profiles_username_unique_idx
   on public.profiles (lower(username));
+
+alter table public.profiles add column if not exists referral_credited_at timestamptz;
+
+create or replace function public.credit_referral(p_user_id uuid)
+returns void language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_ref uuid;
+  v_season_start timestamptz;
+  v_count integer;
+begin
+  select referred_by into v_ref
+  from public.profiles
+  where id = p_user_id and referral_credited_at is null
+  for update;
+  if v_ref is null then return; end if;
+
+  select started_at into v_season_start
+  from public.seasons where ended_at is null
+  order by started_at desc nulls last limit 1;
+  v_season_start := coalesce(v_season_start, '-infinity'::timestamptz);
+
+  select count(*) into v_count
+  from public.profiles
+  where referred_by = v_ref and referral_credited_at >= v_season_start;
+
+  if v_count < 10 then
+    update public.profiles set referral_credited_at = now() where id = p_user_id;
+    update public.profiles set points = points + 200 where id = v_ref;
+  end if;
+end $$;
+revoke execute on function public.credit_referral(uuid) from public, anon, authenticated;
+
+create or replace function public.handle_user_email_confirmed()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+begin
+  if old.email_confirmed_at is null and new.email_confirmed_at is not null then
+    begin
+      perform public.credit_referral(new.id);
+    exception when others then
+      raise warning 'credit_referral a echoue pour %: %', new.id, sqlerrm;
+    end;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.handle_user_email_confirmed() from public, anon, authenticated;
+
+drop trigger if exists on_auth_user_email_confirmed on auth.users;
+create trigger on_auth_user_email_confirmed
+  after update of email_confirmed_at on auth.users
+  for each row execute function public.handle_user_email_confirmed();
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare
+  v_referred_by uuid;
+  v_username text;
+  v_try integer := 0;
+begin
+  begin
+    v_referred_by := (new.raw_user_meta_data->>'referred_by')::uuid;
+  exception when others then
+    v_referred_by := null;
+  end;
+  if v_referred_by = new.id then v_referred_by := null; end if;
+  if v_referred_by is not null and not exists (select 1 from public.profiles where id = v_referred_by) then
+    v_referred_by := null;
+  end if;
+
+  loop
+    v_username := 'Joueur' || lpad(floor(random() * 10000)::int::text, 4, '0');
+    exit when not exists (select 1 from public.profiles where lower(username) = lower(v_username));
+    v_try := v_try + 1;
+    if v_try >= 20 then
+      v_username := 'Joueur' || substr(replace(new.id::text, '-', ''), 1, 8);
+      exit;
+    end if;
+  end loop;
+
+  insert into public.profiles (id, username, points, xp, level, onboarding_completed, is_admin, referred_by)
+  values (new.id, v_username, 1000, 0, 1, false, false, v_referred_by)
+  on conflict (id) do nothing;
+
+  if new.email_confirmed_at is not null then
+    begin
+      perform public.credit_referral(new.id);
+    exception when others then
+      raise warning 'credit_referral a echoue pour %: %', new.id, sqlerrm;
+    end;
+  end if;
+
+  return new;
+end $$;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+create or replace function public.validate_username()
+returns trigger language plpgsql set search_path to 'public' as $$
+begin
+  if tg_op = 'INSERT' or new.username is distinct from old.username then
+    if new.username is null or new.username !~ '^[A-Za-z0-9_-]{3,20}$' then
+      raise exception 'Pseudo invalide : 3 a 20 caracteres, lettres, chiffres, _ ou -';
+    end if;
+    if lower(new.username) in ('admin', 'oracle', 'pronoming', 'moderateur') then
+      raise exception 'Ce pseudo est reserve';
+    end if;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists profiles_validate_username on public.profiles;
+create trigger profiles_validate_username
+  before insert or update of username on public.profiles
+  for each row execute function public.validate_username();
+
+create or replace function public.delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_membership public.club_members%rowtype;
+  v_next_leader uuid;
+begin
+  if v_user_id is null then
+    raise exception 'Non authentifie';
+  end if;
+
+  select * into v_membership from public.club_members where user_id = v_user_id;
+
+  if found then
+    if v_membership.role = 'leader' then
+      select user_id into v_next_leader
+        from public.club_members
+        where club_id = v_membership.club_id and user_id <> v_user_id
+        order by joined_at
+        limit 1;
+
+      if v_next_leader is null then
+        delete from public.clubs where id = v_membership.club_id;
+      else
+        update public.club_members set role = 'leader' where club_id = v_membership.club_id and user_id = v_next_leader;
+        update public.clubs set owner_id = v_next_leader where id = v_membership.club_id;
+        delete from public.club_members where club_id = v_membership.club_id and user_id = v_user_id;
+      end if;
+    else
+      delete from public.club_members where club_id = v_membership.club_id and user_id = v_user_id;
+    end if;
+  end if;
+
+  update public.profiles set referred_by = null where referred_by = v_user_id;
+
+  delete from public.season_results where user_id = v_user_id;
+  delete from public.predictions where user_id = v_user_id;
+  delete from public.profiles where id = v_user_id;
+
+  delete from auth.users where id = v_user_id;
+end;
+$$;
+
+grant execute on function public.delete_my_account() to authenticated;
+revoke execute on function public.delete_my_account() from public, anon;
